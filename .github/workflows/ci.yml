@@ -1,0 +1,32 @@
+name: Browser tests
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  selenium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Start service
+        run: docker compose up -d --build
+      - name: Wait for application
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Run browser tests
+        run: python -m pytest -v -s tests
+      - name: Service logs
+        if: always()
+        run: docker compose logs --tail=100
+      - name: Stop service
+        if: always()
+        run: docker compose down -v
